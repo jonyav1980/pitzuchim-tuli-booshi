@@ -178,16 +178,11 @@ function renderStatus() {
 }
 
 function renderBoard() {
-  const radius = 46;
-  const points = [];
-  for (let index = 0; index < 6; index += 1) {
-    const angle = (Math.PI / 180) * (60 * index - 90);
-    points.push(`${Math.cos(angle) * radius},${Math.sin(angle) * radius}`);
-  }
+  const tilePath = "M 0 -29 L 17 -19 L 17 -5 L 33 5 L 33 21 L 19 29 L -19 29 L -33 21 L -33 5 L -17 -5 L -17 -19 Z";
   const tiles = game.tiles.map((tile, index) => {
     const question = allQuestions.get(tile.questionId);
-    const centerX = 105 + tile.q * 88 + tile.r * 44;
-    const centerY = 76 + tile.r * 76;
+    const centerX = 69 + tile.q * 63;
+    const centerY = 43 + tile.r * 52 + ((tile.q + 1) % 2) * 26;
     const classes = ["tile"];
     if (tile.owner) classes.push(`tile-owner-${tile.owner}`);
     if (tile.blocked) classes.push("tile-blocked");
@@ -197,16 +192,15 @@ function renderBoard() {
       ? "משושה חסום"
       : `${question.letter}, שאלה ${index + 1}${tile.owner ? `, תפוס על ידי ${tile.owner === "tuli" ? "תולי" : "בושי"}` : ""}`;
     return `<g class="${classes.join(" ")}" data-index="${index}" role="button" tabindex="${tile.owner || tile.blocked || game.winner ? "-1" : "0"}" aria-label="${escapeHtml(label)}" aria-disabled="${Boolean(tile.owner || tile.blocked || game.winner)}" transform="translate(${centerX} ${centerY})">
-      <polygon class="tile-shape" points="${points.join(" ")}"></polygon>
+      <path class="tile-shape" d="${tilePath}"></path>
       <text class="tile-letter" x="0" y="1">${escapeHtml(letter)}</text>
     </g>`;
   }).join("");
 
   boardElement.innerHTML = `
-    <text class="board-side-label board-side-label-bushi" x="369" y="28">בושי ↑</text>
-    <text class="board-side-label" x="30" y="250" transform="rotate(-60 30 250)">תולי</text>
-    <text class="board-side-label" x="740" y="250" transform="rotate(60 740 250)">תולי</text>
-    <text class="board-side-label board-side-label-bushi" x="369" y="496">↓ בושי</text>
+    <path class="board-purple-frame" d="M52 50 L52 64 L36 74 L36 90 L50 98 L52 102 L52 116 L36 126 L36 142 L50 150 L52 154 L52 168 L36 178 L36 194 L50 202 L52 206 L52 220 L36 230 L36 246 L50 254 L52 258 L52 272 L36 282 L36 298 L50 306 M338 50 L338 64 L354 74 L354 90 L340 98 L338 102 L338 116 L354 126 L354 142 L340 150 L338 154 L338 168 L354 178 L354 194 L340 202 L338 206 L338 220 L354 230 L354 246 L340 254 L338 258 L338 272 L354 282 L354 298 L340 306"></path>
+    <path class="board-white-edge board-white-edge-top" d="M52 50 L69 40 L86 50 L115 24 L132 14 L149 24 L178 50 L195 40 L212 50 L241 24 L258 14 L275 24 L304 50 L321 40 L338 50"></path>
+    <path class="board-white-edge board-white-edge-bottom" d="M50 306 L88 306 L113 280 L132 280 L151 280 L176 306 L195 306 L214 306 L239 280 L258 280 L277 280 L302 306 L321 306 L340 306"></path>
     ${tiles}`;
 }
 

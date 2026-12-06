@@ -1,3 +1,11 @@
+@font-face {
+  font-family: "Assistant";
+  src: url("assets/fonts/Assistant-Variable.ttf") format("truetype");
+  font-style: normal;
+  font-weight: 200 800;
+  font-display: swap;
+}
+
 :root {
   color-scheme: dark;
   --ink: #f7f3ff;
@@ -11,7 +19,9 @@
   --cyan-light: #a5f2ff;
   --gold: #f7d67d;
   --navy: #10172c;
-  font-family: "Segoe UI", Arial, sans-serif;
+  --app-font: "Assistant", sans-serif;
+  --board-font: "Guttman Haim", "Assistant", sans-serif;
+  font-family: var(--app-font);
 }
 
 * {
@@ -22,6 +32,7 @@ body {
   min-width: 320px;
   min-height: 100vh;
   margin: 0;
+  font-family: var(--app-font);
   color: var(--ink);
   background:
     radial-gradient(ellipse at 50% 40%, rgba(52, 65, 110, .28), transparent 52%),
@@ -33,6 +44,10 @@ body {
 button,
 a {
   font: inherit;
+}
+
+svg text {
+  font-family: var(--app-font);
 }
 
 button {
@@ -221,9 +236,9 @@ a:focus-visible,
   display: grid;
   min-height: 0;
   flex: 1;
-  grid-template-columns: minmax(155px, .75fr) minmax(400px, 2.7fr) minmax(155px, .75fr);
+  grid-template-columns: minmax(135px, .55fr) minmax(420px, 4.2fr) minmax(135px, .55fr);
   align-items: center;
-  gap: clamp(8px, 2.1vw, 35px);
+  gap: clamp(8px, 1.4vw, 22px);
   padding: 4px 0;
 }
 
@@ -354,10 +369,26 @@ a:focus-visible,
 
 .game-board {
   display: block;
-  width: min(100%, 770px);
-  max-height: min(65vh, 550px);
+  width: min(100%, 900px);
+  max-height: min(62vh, 560px);
   overflow: visible;
   touch-action: manipulation;
+}
+
+.board-purple-frame {
+  fill: none;
+  stroke: #5148ed;
+  stroke-width: 14;
+  stroke-linecap: square;
+  stroke-linejoin: bevel;
+}
+
+.board-white-edge {
+  fill: none;
+  stroke: #f8f8f8;
+  stroke-width: 9;
+  stroke-linecap: butt;
+  stroke-linejoin: bevel;
 }
 
 .tile {
@@ -366,15 +397,16 @@ a:focus-visible,
 }
 
 .tile-shape {
-  fill: #242f50;
-  stroke: rgba(222, 228, 255, .58);
-  stroke-width: 2;
+  fill: #ffe600;
+  stroke: #111111;
+  stroke-width: 4;
+  stroke-linejoin: round;
   transition: fill .16s ease, stroke .16s ease, filter .16s ease;
 }
 
 .tile:hover .tile-shape {
-  fill: #35436d;
-  stroke: var(--gold);
+  fill: #fff36a;
+  stroke: #050505;
   filter: drop-shadow(0 0 9px rgba(247, 214, 125, .4));
 }
 
@@ -384,8 +416,9 @@ a:focus-visible,
 }
 
 .tile-letter {
-  fill: #fff8df;
-  font-size: 29px;
+  font-family: var(--board-font);
+  fill: #111111;
+  font-size: 25px;
   font-weight: 800;
   pointer-events: none;
   text-anchor: middle;
@@ -422,17 +455,6 @@ a:focus-visible,
   stroke: var(--gold);
   stroke-width: 5;
   filter: drop-shadow(0 0 13px rgba(247, 214, 125, .52));
-}
-
-.board-side-label {
-  fill: var(--pink-light);
-  font-size: 18px;
-  font-weight: 800;
-  text-anchor: middle;
-}
-
-.board-side-label-bushi {
-  fill: var(--cyan-light);
 }
 
 .board-legend {
@@ -847,7 +869,7 @@ a:focus-visible,
 
 @media (min-width: 1600px) and (min-height: 900px) {
   .arena {
-    gap: 42px;
+    gap: 26px;
   }
 
   .team-card {
@@ -857,8 +879,8 @@ a:focus-visible,
 
 @media (max-width: 1000px) {
   .arena {
-    grid-template-columns: minmax(125px, .7fr) minmax(350px, 2.5fr) minmax(125px, .7fr);
-    gap: 10px;
+    grid-template-columns: minmax(100px, .4fr) minmax(380px, 4fr) minmax(100px, .4fr);
+    gap: 8px;
   }
 
   .team-card {
