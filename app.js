@@ -151,9 +151,9 @@ function render() {
   document.querySelector("#undo-button").disabled = game.history.length === 0;
   document.querySelector("#tuli-score").textContent = game.tiles.filter((tile) => tile.owner === "tuli").length;
   document.querySelector("#bushi-score").textContent = game.tiles.filter((tile) => tile.owner === "bushi").length;
-  document.querySelector("#remaining-count").textContent = `${game.tiles.filter((tile) => !tile.owner && !tile.blocked).length} משושים פנויים`;
-  document.querySelector("#tuli-progress").textContent = hasPath("tuli") ? "התחברו בין הצדדים!" : `${game.tiles.filter((tile) => tile.owner === "tuli").length} משושים`;
-  document.querySelector("#bushi-progress").textContent = hasPath("bushi") ? "התחברו בין הצדדים!" : `${game.tiles.filter((tile) => tile.owner === "bushi").length} משושים`;
+  document.querySelector("#remaining-count").textContent = `${game.tiles.filter((tile) => !tile.owner && !tile.blocked).length} תאים פנויים`;
+  document.querySelector("#tuli-progress").textContent = hasPath("tuli") ? "התחברו בין הצדדים!" : `${game.tiles.filter((tile) => tile.owner === "tuli").length} תאים`;
+  document.querySelector("#bushi-progress").textContent = hasPath("bushi") ? "התחברו בין הצדדים!" : `${game.tiles.filter((tile) => tile.owner === "bushi").length} תאים`;
   document.querySelector("#tuli-card").classList.toggle("active-turn", game.currentTurn === "tuli" && !game.winner);
   document.querySelector("#bushi-card").classList.toggle("active-turn", game.currentTurn === "bushi" && !game.winner);
   saveGame();
@@ -178,35 +178,33 @@ function renderStatus() {
 }
 
 function renderBoard() {
-  const points = [];
-  const radius = 46;
-  for (let index = 0; index < 6; index += 1) {
-    const angle = (Math.PI / 180) * (60 * index - 90);
-    points.push(`${Math.cos(angle) * radius},${Math.sin(angle) * radius}`);
-  }
+  const cellWidth = 96;
+  const cellHeight = 56;
+  const gapX = 10;
+  const gapY = 12;
   const tiles = game.tiles.map((tile, index) => {
     const question = allQuestions.get(tile.questionId);
-    const centerX = 105 + tile.q * 88 + tile.r * 44;
-    const centerY = 76 + tile.r * 76;
+    const x = 80 + tile.q * (cellWidth + gapX);
+    const y = 68 + tile.r * (cellHeight + gapY);
     const classes = ["tile"];
     if (tile.owner) classes.push(`tile-owner-${tile.owner}`);
     if (tile.blocked) classes.push("tile-blocked");
     if (game.selectedIndex === index) classes.push("tile-selected");
     const letter = tile.blocked ? "×" : question.letter;
     const label = tile.blocked
-      ? "משושה חסום"
+      ? "תא חסום"
       : `${question.letter}, שאלה ${index + 1}${tile.owner ? `, תפוס על ידי ${tile.owner === "tuli" ? "תולי" : "בושי"}` : ""}`;
-    return `<g class="${classes.join(" ")}" data-index="${index}" role="button" tabindex="${tile.owner || tile.blocked || game.winner ? "-1" : "0"}" aria-label="${escapeHtml(label)}" aria-disabled="${Boolean(tile.owner || tile.blocked || game.winner)}" transform="translate(${centerX} ${centerY})">
-      <polygon class="tile-shape" points="${points.join(" ")}"></polygon>
-      <text class="tile-letter" x="0" y="1">${escapeHtml(letter)}</text>
+    return `<g class="${classes.join(" ")}" data-index="${index}" role="button" tabindex="${tile.owner || tile.blocked || game.winner ? "-1" : "0"}" aria-label="${escapeHtml(label)}" aria-disabled="${Boolean(tile.owner || tile.blocked || game.winner)}" transform="translate(${x} ${y})">
+      <rect class="tile-shape" x="0" y="0" width="${cellWidth}" height="${cellHeight}" rx="13"></rect>
+      <text class="tile-letter" x="${cellWidth / 2}" y="${cellHeight / 2 + 1}">${escapeHtml(letter)}</text>
     </g>`;
   }).join("");
 
   boardElement.innerHTML = `
-    <text class="board-side-label board-side-label-bushi" x="356" y="28">בושי ↑</text>
-    <text class="board-side-label" x="30" y="250" transform="rotate(-60 30 250)">תולי</text>
-    <text class="board-side-label" x="740" y="250" transform="rotate(60 740 250)">תולי</text>
-    <text class="board-side-label board-side-label-bushi" x="356" y="496">↓ בושי</text>
+    <text class="board-side-label board-side-label-bushi" x="340" y="35">בושי · מתחברות מלמעלה למטה</text>
+    <text class="board-side-label" x="25" y="230" transform="rotate(-90 25 230)">תולי</text>
+    <text class="board-side-label" x="655" y="230" transform="rotate(90 655 230)">תולי</text>
+    <text class="board-side-label board-side-label-bushi" x="340" y="420">בושי · מתחברות מלמעלה למטה</text>
     ${tiles}`;
 }
 
@@ -300,7 +298,7 @@ function replaceWithExtraQuestion() {
     showToast("השאלה והאות הוחלפו. אפשר לשאול את שתי הקבוצות.");
   } else {
     tile.blocked = true;
-    showToast("נגמרו שאלות ההחלפה — המשושה נחסם.");
+    showToast("נגמרו שאלות ההחלפה — התא נחסם.");
   }
   finishTurn();
   render();
@@ -349,7 +347,7 @@ function hasPath(team) {
     : game.tiles.filter((tile) => tile.r === 0 && tile.owner === team);
   const queue = [...starts];
   const visited = new Set();
-  const directions = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, -1], [-1, 1]];
+  const directions = [[1, 0], [-1, 0], [0, 1], [0, -1]];
 
   while (queue.length) {
     const tile = queue.shift();

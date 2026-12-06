@@ -355,7 +355,7 @@ a:focus-visible,
 .game-board {
   display: block;
   width: min(100%, 770px);
-  max-height: min(65vh, 550px);
+  max-height: min(65vh, 500px);
   overflow: visible;
   touch-action: manipulation;
 }
@@ -369,7 +369,7 @@ a:focus-visible,
   fill: #242f50;
   stroke: rgba(222, 228, 255, .58);
   stroke-width: 2;
-  transition: fill .16s ease, stroke .16s ease, filter .16s ease, transform .16s ease;
+  transition: fill .16s ease, stroke .16s ease, filter .16s ease;
 }
 
 .tile:hover .tile-shape {
