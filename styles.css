@@ -355,7 +355,7 @@ a:focus-visible,
 .game-board {
   display: block;
   width: min(100%, 770px);
-  max-height: min(65vh, 500px);
+  max-height: min(65vh, 550px);
   overflow: visible;
   touch-action: manipulation;
 }
