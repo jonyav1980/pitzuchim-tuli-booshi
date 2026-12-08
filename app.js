@@ -40,14 +40,28 @@ const allQuestions = new Map([...mainQuestions, ...extraQuestions].map((question
 const storageKey = "pitzuchim-tuli-booshi-v1";
 const boardElement = document.querySelector("#game-board");
 const questionOverlay = document.querySelector("#question-overlay");
+const launchOverlay = document.querySelector("#launch-overlay");
 const introOverlay = document.querySelector("#intro-overlay");
+const introVideo = document.querySelector("#intro-video");
 const hostOverlay = document.querySelector("#host-overlay");
 const winnerOverlay = document.querySelector("#winner-overlay");
 const timerElement = document.querySelector("#timer");
 const toastElement = document.querySelector("#toast");
+const cgaPalette = [
+  "#000000", "#0000aa", "#00aa00", "#00aaaa",
+  "#aa0000", "#aa00aa", "#aa5500", "#aaaaaa",
+  "#555555", "#5555ff", "#55ff55", "#55ffff",
+  "#ff5555", "#ff55ff", "#ffff55", "#ffffff"
+];
+const winAudio = document.querySelector("#win-sound");
 
 let toastTimeout;
 let timerInterval;
+let celebrationInterval;
+let celebrationColors = [];
+let celebrationGeneration = 0;
+let audioFinishHandler;
+let winnerPopupReady = false;
 let game = loadGame();
 
 function shuffle(items) {
@@ -159,12 +173,16 @@ function render() {
   saveGame();
   updateTimerDisplay();
 
-  if (game.winner) {
-    document.querySelector("#winner-title").textContent = game.winner === "tuli" ? "תולי ניצחו!" : "בושי ניצחו!";
-    winnerOverlay.hidden = false;
-  } else {
+  renderWinnerOverlay();
+}
+
+function renderWinnerOverlay() {
+  if (!game.winner) {
     winnerOverlay.hidden = true;
+    return;
   }
+  document.querySelector("#winner-title").textContent = game.winner === "tuli" ? "תולי ניצחו!" : "בושי ניצחו!";
+  winnerOverlay.hidden = !winnerPopupReady;
 }
 
 function renderStatus() {
@@ -187,12 +205,17 @@ function renderBoard() {
     if (tile.owner) classes.push(`tile-owner-${tile.owner}`);
     if (tile.blocked) classes.push("tile-blocked");
     if (game.selectedIndex === index) classes.push("tile-selected");
+    const isWinningTile = game.winner && tile.owner === game.winner;
+    if (game.winner) classes.push(isWinningTile ? "tile-winning" : "tile-party");
     const letter = tile.blocked ? "×" : question.letter;
+    const partyFill = game.winner && !isWinningTile
+      ? ` style="fill:${celebrationColors[index] || cgaPalette[index % cgaPalette.length]}"`
+      : "";
     const label = tile.blocked
       ? "משושה חסום"
       : `${question.letter}, שאלה ${index + 1}${tile.owner ? `, תפוס על ידי ${tile.owner === "tuli" ? "תולי" : "בושי"}` : ""}`;
     return `<g class="${classes.join(" ")}" data-index="${index}" role="button" tabindex="${tile.owner || tile.blocked || game.winner ? "-1" : "0"}" aria-label="${escapeHtml(label)}" aria-disabled="${Boolean(tile.owner || tile.blocked || game.winner)}" transform="translate(${centerX} ${centerY})">
-      <path class="tile-shape" d="${tilePath}"></path>
+      <path class="tile-shape"${partyFill} d="${tilePath}"></path>
       <text class="tile-letter" x="0" y="1">${escapeHtml(letter)}</text>
     </g>`;
   }).join("");
@@ -279,6 +302,7 @@ function resolveQuestion(team) {
   game.tiles[game.selectedIndex].blocked = false;
   finishTurn();
   game.winner = hasPath("tuli") ? "tuli" : hasPath("bushi") ? "bushi" : null;
+  if (game.winner) startCelebration();
   render();
 }
 
@@ -317,9 +341,11 @@ function finishTurn() {
 
 function undoMove() {
   if (!game.history.length) return;
+  stopCelebration();
   stopTimer();
   const previous = game.history.pop();
   game = { ...game, ...previous, timerRunning: false };
+  if (game.winner) startCelebration(false);
   winnerOverlay.hidden = true;
   render();
 }
@@ -333,32 +359,129 @@ function closeQuestion() {
 }
 
 function hasPath(team) {
-  const owned = new Set(
-    game.tiles
-      .filter((tile) => tile.owner === team)
-      .map((tile) => `${tile.q},${tile.r}`)
-  );
+  const tilesByPosition = new Map(game.tiles.map((tile) => [`${tile.q},${tile.r}`, tile]));
   const starts = team === "tuli"
     ? game.tiles.filter((tile) => tile.q === 0 && tile.owner === team)
     : game.tiles.filter((tile) => tile.r === 0 && tile.owner === team);
   const queue = [...starts];
   const visited = new Set();
-  const directions = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, -1], [-1, 1]];
+  let queueIndex = 0;
 
-  while (queue.length) {
-    const tile = queue.shift();
+  while (queueIndex < queue.length) {
+    const tile = queue[queueIndex];
+    queueIndex += 1;
     const key = `${tile.q},${tile.r}`;
     if (visited.has(key)) continue;
     visited.add(key);
     if (team === "tuli" ? tile.q === 4 : tile.r === 4) return true;
+    const directions = tile.q % 2 === 0
+      ? [[0, -1], [0, 1], [-1, 0], [-1, 1], [1, 0], [1, 1]]
+      : [[0, -1], [0, 1], [-1, -1], [-1, 0], [1, -1], [1, 0]];
     for (const [qStep, rStep] of directions) {
       const neighborKey = `${tile.q + qStep},${tile.r + rStep}`;
-      if (!owned.has(neighborKey) || visited.has(neighborKey)) continue;
-      const neighbor = game.tiles.find((candidate) => `${candidate.q},${candidate.r}` === neighborKey);
-      if (neighbor) queue.push(neighbor);
+      const neighbor = tilesByPosition.get(neighborKey);
+      if (neighbor?.owner === team && !visited.has(neighborKey)) queue.push(neighbor);
     }
   }
   return false;
+}
+
+function randomCgaColor(previousColor) {
+  const availableColors = cgaPalette.filter((color) => color !== previousColor);
+  return availableColors[Math.floor(Math.random() * availableColors.length)];
+}
+
+function updatePartyColors() {
+  game.tiles.forEach((tile, index) => {
+    if (tile.owner === game.winner) return;
+    const color = randomCgaColor(celebrationColors[index]);
+    celebrationColors[index] = color;
+    const tileElement = boardElement.querySelector(`.tile[data-index="${index}"] .tile-shape`);
+    if (tileElement) tileElement.style.fill = color;
+  });
+}
+
+function startCelebration(playSound = true) {
+  stopCelebration();
+  const generation = celebrationGeneration;
+  celebrationColors = game.tiles.map((tile) => (
+    tile.owner === game.winner ? null : randomCgaColor()
+  ));
+  winnerPopupReady = !playSound;
+  if (playSound) {
+    playWinSound().then(() => {
+      if (generation !== celebrationGeneration || !game.winner) return;
+      winnerPopupReady = true;
+      renderWinnerOverlay();
+    });
+  }
+  celebrationInterval = setInterval(updatePartyColors, 500);
+}
+
+function playWinSound() {
+  return new Promise((resolve) => {
+    let finished = false;
+    const finish = () => {
+      if (finished) return;
+      finished = true;
+      winAudio.removeEventListener("ended", finish);
+      winAudio.removeEventListener("error", handleError);
+      if (audioFinishHandler === finish) audioFinishHandler = undefined;
+      resolve();
+    };
+    const handleError = () => {
+      if (finished) return;
+      const errorCode = winAudio.error?.code;
+      const reasons = {
+        1: "הטעינה בוטלה",
+        2: "שגיאת רשת או קובץ חסר",
+        3: "הקובץ לא ניתן לפענוח",
+        4: "פורמט הקובץ אינו נתמך"
+      };
+      console.error("Could not load the win sound:", {
+        source: winAudio.currentSrc,
+        error: winAudio.error
+      });
+      const reason = reasons[errorCode] || `שגיאה ${errorCode || "לא ידועה"}`;
+      showToast(`לא ניתן לטעון את צליל הניצחון: ${reason}.`);
+      finish();
+    };
+    const handlePlayError = (error) => {
+      if (finished) return;
+      console.error("Could not play the win sound:", {
+        source: winAudio.currentSrc,
+        error,
+        mediaError: winAudio.error
+      });
+      if (winAudio.error) {
+        handleError();
+        return;
+      }
+      const reason = error.name === "NotAllowedError"
+        ? "הדפדפן חסם את ההפעלה"
+        : error.name === "NotSupportedError"
+          ? "הקובץ אינו נתמך"
+          : error.message;
+      showToast(`לא ניתן להפעיל את צליל הניצחון: ${reason || "שגיאת הפעלה"}.`);
+      finish();
+    };
+    audioFinishHandler = finish;
+    winAudio.addEventListener("ended", finish, { once: true });
+    winAudio.addEventListener("error", handleError, { once: true });
+    if (winAudio.currentTime !== 0) winAudio.currentTime = 0;
+    winAudio.play().catch(handlePlayError);
+  });
+}
+
+function stopCelebration() {
+  celebrationGeneration += 1;
+  clearInterval(celebrationInterval);
+  celebrationInterval = undefined;
+  celebrationColors = [];
+  winnerPopupReady = false;
+  if (audioFinishHandler) audioFinishHandler();
+  winAudio.pause();
+  if (winAudio.currentTime !== 0) winAudio.currentTime = 0;
 }
 
 function openHostPanel() {
@@ -388,6 +511,7 @@ function escapeHtml(value) {
 function startNewGame() {
   const confirmed = window.confirm("להתחיל משחק חדש? המשחק הנוכחי יימחק.");
   if (!confirmed) return;
+  stopCelebration();
   stopTimer();
   game = createNewGame();
   questionOverlay.hidden = true;
@@ -408,15 +532,81 @@ boardElement.addEventListener("keydown", (event) => {
   selectTile(Number(tileElement.dataset.index));
 });
 
-document.querySelector("#enter-game-button").addEventListener("click", async () => {
-  introOverlay.hidden = true;
-  if (!document.fullscreenElement) {
+let introVideoActive = false;
+let introVideoFinishing = false;
+let introVideoFailureHandled = false;
+
+async function finishIntroVideo() {
+  if (!introVideoActive || introVideoFinishing) return;
+  introVideoFinishing = true;
+  introVideo.pause();
+  if (document.fullscreenElement === introVideo) {
     try {
-      await document.documentElement.requestFullscreen();
+      await document.exitFullscreen();
     } catch (error) {
-      console.warn("Fullscreen is unavailable:", error);
+      introVideoFinishing = false;
+      console.error("Could not exit intro video fullscreen:", error);
+      showToast("הסרטון הסתיים. לחצו Esc כדי להמשיך.");
+      return;
     }
   }
+  introVideoActive = false;
+  introVideoFinishing = false;
+  introVideo.hidden = true;
+  introOverlay.hidden = false;
+}
+
+function failIntroVideo(error) {
+  if (!introVideoActive || introVideoFailureHandled) return;
+  introVideoFailureHandled = true;
+  console.error("Could not play intro video:", {
+    source: introVideo.currentSrc,
+    error,
+    mediaError: introVideo.error
+  });
+  showToast("לא ניתן להפעיל את סרטון הפתיחה. בדקו שהקובץ זמין ונסו שוב.");
+  finishIntroVideo();
+}
+
+document.querySelector("#start-button").addEventListener("click", async () => {
+  launchOverlay.hidden = true;
+  introVideo.hidden = false;
+  introVideoActive = true;
+  introVideoFailureHandled = false;
+
+  let playbackRequest;
+  try {
+    playbackRequest = introVideo.play();
+  } catch (error) {
+    playbackRequest = Promise.reject(error);
+  }
+
+  let fullscreenRequest;
+  try {
+    fullscreenRequest = typeof introVideo.requestFullscreen === "function"
+      ? introVideo.requestFullscreen()
+      : Promise.reject(new Error("Fullscreen is unavailable"));
+  } catch (error) {
+    fullscreenRequest = Promise.reject(error);
+  }
+
+  const [playbackResult, fullscreenResult] = await Promise.allSettled([playbackRequest, fullscreenRequest]);
+  if (playbackResult.status === "rejected") {
+    failIntroVideo(playbackResult.reason);
+    return;
+  }
+  if (fullscreenResult.status === "rejected") {
+    console.warn("Intro video fullscreen is unavailable:", fullscreenResult.reason);
+    showToast("הסרטון מתנגן בחלון; מסך מלא אינו זמין בדפדפן הזה.");
+  }
+});
+introVideo.addEventListener("error", () => failIntroVideo(introVideo.error));
+introVideo.addEventListener("ended", finishIntroVideo);
+document.addEventListener("fullscreenchange", () => {
+  if (introVideoActive && document.fullscreenElement !== introVideo) finishIntroVideo();
+});
+document.querySelector("#enter-game-button").addEventListener("click", () => {
+  introOverlay.hidden = true;
 });
 document.querySelector("#fullscreen-button").addEventListener("click", async () => {
   try {
@@ -442,5 +632,8 @@ document.querySelector("#new-game-button").addEventListener("click", startNewGam
 document.querySelector("#winner-new-game-button").addEventListener("click", startNewGame);
 document.querySelector("#winner-undo-button").addEventListener("click", undoMove);
 
-introOverlay.hidden = false;
+game.winner = hasPath("tuli") ? "tuli" : hasPath("bushi") ? "bushi" : null;
+if (game.winner) startCelebration(false);
+launchOverlay.hidden = false;
+introOverlay.hidden = true;
 render();
