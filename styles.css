@@ -6,6 +6,14 @@
   font-display: swap;
 }
 
+@font-face {
+  font-family: "Haim Reloaded";
+  src: url("assets/fonts/Haim%20Reloaded%20Regular.ttf") format("truetype");
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+}
+
 :root {
   color-scheme: dark;
   --ink: #f7f3ff;
@@ -20,7 +28,9 @@
   --gold: #f7d67d;
   --navy: #10172c;
   --app-font: Arial, "Assistant", sans-serif;
-  --board-font: "Guttman Haim", var(--app-font);
+  --board-font: "Haim Reloaded", "Assistant", Arial, sans-serif;
+  --tile-letter-size: 25px;
+  --tile-letter-weight: 400;
   font-family: var(--app-font);
 }
 
@@ -383,14 +393,6 @@ a:focus-visible,
   stroke-linejoin: bevel;
 }
 
-.board-white-edge {
-  fill: none;
-  stroke: #f8f8f8;
-  stroke-width: 9;
-  stroke-linecap: butt;
-  stroke-linejoin: bevel;
-}
-
 .tile {
   cursor: pointer;
   outline: none;
@@ -418,11 +420,11 @@ a:focus-visible,
 .tile-letter {
   font-family: var(--board-font);
   fill: #111111;
-  font-size: 25px;
-  font-weight: 800;
+  font-size: var(--tile-letter-size);
+  font-weight: var(--tile-letter-weight);
   pointer-events: none;
   text-anchor: middle;
-  dominant-baseline: central;
+  dominant-baseline: alphabetic;
   user-select: none;
 }
 

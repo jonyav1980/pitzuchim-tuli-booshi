@@ -30,9 +30,9 @@ const extraQuestions = [
   { letter: "א", about: "בושי", question: "איזו ארוחה בושי אכלה על הבוקר, לפני שהגיעה לבית הספר?", answer: "ארוחה בשרית" },
   { letter: "ה", about: "בושי", question: "איך מכנים, בקריצה משפחתית, את הניסיונות של בושי לשכנע את כולם לשמור כיפור, פסח ולהפריד בין בשר לחלב?", answer: "הדתה" },
   { letter: "י", about: "בושי", question: "מה צבע העיניים של בושי?", answer: "ירוקות" },
-  { letter: "מ", about: "תולי", question: "באיזו ״ממלכה״ תולי הייתה?", answer: "ממלכת המדבר" },
+  { letter: "מ", about: "תולי", question: "איזה תואר אקלימי תולי קיבלה בסין?", answer: "מלכת המדבר" },
   { letter: "ש", about: "תולי", question: "באיזו אוזן תולי שומעת פחות טוב?", answer: "שמאל" },
-  { letter: "ש", about: "בושי", question: "מה היה לבושי אקסטרה בגוף, עד שנעקרו ארבעה מהם?", answer: "שיניים" },
+  { letter: "ש", about: "בושי", question: "לבושי היו 4 אקסטרא בגוף  והם כבר לא בגופה - מה זה?", answer: "שיניים" },
   { letter: "ת", about: "שתיהן", question: "באילו שני כינויים מכירים את תהילה ובשמת?", answer: "תולי ובושי" }
 ].map((question, index) => ({ ...question, id: `extra-${index}`, extra: true }));
 
@@ -54,6 +54,7 @@ const cgaPalette = [
   "#ff5555", "#ff55ff", "#ffff55", "#ffffff"
 ];
 const winAudio = document.querySelector("#win-sound");
+const tileLetterMetricsContext = document.createElement("canvas").getContext("2d");
 
 let toastTimeout;
 let timerInterval;
@@ -196,6 +197,9 @@ function renderStatus() {
 }
 
 function renderBoard() {
+  const rootStyle = getComputedStyle(document.documentElement);
+  const tileLetterFont = `${rootStyle.getPropertyValue("--tile-letter-weight").trim()} ${rootStyle.getPropertyValue("--tile-letter-size").trim()} ${rootStyle.getPropertyValue("--board-font").trim()}`;
+  tileLetterMetricsContext.font = tileLetterFont;
   const tilePath = "M 0 -29 L 17 -19 L 17 -5 L 33 5 L 33 21 L 19 29 L -19 29 L -33 21 L -33 5 L -17 -5 L -17 -19 Z";
   const tiles = game.tiles.map((tile, index) => {
     const question = allQuestions.get(tile.questionId);
@@ -214,16 +218,18 @@ function renderBoard() {
     const label = tile.blocked
       ? "משושה חסום"
       : `${question.letter}, שאלה ${index + 1}${tile.owner ? `, תפוס על ידי ${tile.owner === "tuli" ? "תולי" : "בושי"}` : ""}`;
+    const letterMetrics = tileLetterMetricsContext.measureText(letter);
+    const baselineY = (letterMetrics.actualBoundingBoxAscent - letterMetrics.actualBoundingBoxDescent) / 2;
     return `<g class="${classes.join(" ")}" data-index="${index}" role="button" tabindex="${tile.owner || tile.blocked || game.winner ? "-1" : "0"}" aria-label="${escapeHtml(label)}" aria-disabled="${Boolean(tile.owner || tile.blocked || game.winner)}" transform="translate(${centerX} ${centerY})">
       <path class="tile-shape"${partyFill} d="${tilePath}"></path>
-      <text class="tile-letter" x="0" y="1">${escapeHtml(letter)}</text>
+      <text class="tile-letter" x="0" y="${baselineY}">${escapeHtml(letter)}</text>
     </g>`;
   }).join("");
 
   boardElement.innerHTML = `
     <path class="board-purple-frame" d="M52 50 L52 64 L36 74 L36 90 L50 98 L52 102 L52 116 L36 126 L36 142 L50 150 L52 154 L52 168 L36 178 L36 194 L50 202 L52 206 L52 220 L36 230 L36 246 L50 254 L52 258 L52 272 L36 282 L36 298 L50 306 M338 50 L338 64 L354 74 L354 90 L340 98 L338 102 L338 116 L354 126 L354 142 L340 150 L338 154 L338 168 L354 178 L354 194 L340 202 L338 206 L338 220 L354 230 L354 246 L340 254 L338 258 L338 272 L354 282 L354 298 L340 306"></path>
-    <path class="board-white-edge board-white-edge-top" d="M52 50 L69 40 L86 50 L115 24 L132 14 L149 24 L178 50 L195 40 L212 50 L241 24 L258 14 L275 24 L304 50 L321 40 L338 50"></path>
-    <path class="board-white-edge board-white-edge-bottom" d="M50 306 L88 306 L113 280 L132 280 L151 280 L176 306 L195 306 L214 306 L239 280 L258 280 L277 280 L302 306 L321 306 L340 306"></path>
+    <path class="board-purple-frame" d="M52 50 L69 40 L86 50 L115 24 L132 14 L149 24 L178 50 L195 40 L212 50 L241 24 L258 14 L275 24 L304 50 L321 40 L338 50"></path>
+    <path class="board-purple-frame" d="M50 306 L88 306 L113 280 L132 280 L151 280 L176 306 L195 306 L214 306 L239 280 L258 280 L277 280 L302 306 L321 306 L340 306"></path>
     ${tiles}`;
 }
 
@@ -637,3 +643,6 @@ if (game.winner) startCelebration(false);
 launchOverlay.hidden = false;
 introOverlay.hidden = true;
 render();
+document.fonts.load(tileLetterMetricsContext.font, "×אבגדהוזחטיכלמנסעפצקרשתץףךםן")
+  .then(() => render())
+  .catch((error) => console.error("Could not load board lettering font:", error));
